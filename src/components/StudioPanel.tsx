@@ -30,6 +30,7 @@ export default function StudioPanel({
   const [showSlidesOpts, setShowSlidesOpts] = useState(false);
   const [imageProvider, setImageProvider] = useState("nvidia");
   const [imageCount, setImageCount] = useState(3);
+  const [slideStyle, setSlideStyle] = useState<"tech" | "mckinsey">("tech");
   const [viewingNote, setViewingNote] = useState<(Note & { content: string }) | null>(null);
   const [viewingMindmap, setViewingMindmap] = useState<Artifact | null>(null);
 
@@ -240,6 +241,19 @@ export default function StudioPanel({
           )}
           {!slidesArtifacts.some(isActive) && showSlidesOpts && (
             <div className="space-y-2 border border-line rounded-xl p-3 bg-panel">
+              {imageProvider !== "notebooklm" && (
+                <label className="flex items-center justify-between gap-2 text-xs text-ink-2">
+                  簡報風格
+                  <select
+                    value={slideStyle}
+                    onChange={(e) => setSlideStyle(e.target.value as "tech" | "mckinsey")}
+                    className="border border-line rounded-lg px-2 py-1 bg-panel text-xs max-w-[170px]"
+                  >
+                    <option value="tech">科技感（深色）</option>
+                    <option value="mckinsey">McKinsey（顧問報告）</option>
+                  </select>
+                </label>
+              )}
               <label className="flex items-center justify-between gap-2 text-xs text-ink-2">
                 生圖方式
                 <select
@@ -271,7 +285,7 @@ export default function StudioPanel({
                 <button
                   onClick={() => {
                     setShowSlidesOpts(false);
-                    generateArtifact("slides", { imageProvider, imageCount });
+                    generateArtifact("slides", { imageProvider, imageCount, style: slideStyle });
                   }}
                   className="flex-1 bg-primary text-white rounded-full py-1.5 text-xs font-medium hover:bg-primary-dark transition"
                 >

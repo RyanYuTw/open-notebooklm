@@ -5,7 +5,7 @@ import { chat, chatJSON } from "./llm";
 import { synthesizeDialogue } from "./tts";
 import { generateImageWith, generateImagePollinations, ImageProvider } from "./image-gen";
 import { generateSlidesViaNotebookLM } from "./notebooklm-fallback";
-import { deckPrompt, Deck, Slide, esc, deckToMarkdown, renderHtml, renderPptx } from "./slides";
+import { deckPrompt, Deck, Slide, SlideStyle, esc, deckToMarkdown, renderHtml, renderPptx } from "./slides";
 
 // 圖片風格統一附加，維持全簡報視覺一致
 const IMAGE_STYLE = "; flat vector illustration style, minimalist, no text, no words, no letters";
@@ -133,13 +133,14 @@ interface DeckOutline {
 export interface SlidesOptions {
   imageProvider: ImageProvider | "notebooklm";
   imageCount: number; // 總圖數上限（封面優先佔一張），0 = 純文字簡報
+  style: SlideStyle; // 視覺風格：tech（科技感深色）｜ mckinsey（顧問報告風格）
 }
 
 function readSlidesOptions(artifactId: string): SlidesOptions {
   const row = db().prepare("SELECT options FROM artifacts WHERE id = ?").get(artifactId) as
     | { options: string | null }
     | undefined;
-  const defaults: SlidesOptions = { imageProvider: "nvidia", imageCount: 3 };
+  const defaults: SlidesOptions = { imageProvider: "nvidia", imageCount: 3, style: "tech" };
   if (!row?.options) return defaults;
   try {
     const parsed = JSON.parse(row.options) as Partial<SlidesOptions>;
@@ -149,6 +150,7 @@ function readSlidesOptions(artifactId: string): SlidesOptions {
         ? (parsed.imageProvider as SlidesOptions["imageProvider"])
         : defaults.imageProvider,
       imageCount: Math.min(Math.max(Number(parsed.imageCount ?? defaults.imageCount) || 0, 0), 6),
+      style: parsed.style === "mckinsey" ? "mckinsey" : defaults.style,
     };
   } catch {
     return defaults;
@@ -208,7 +210,7 @@ export async function generateSlides(notebookId: string, artifactId: string) {
     const slideImageBudget = Math.max(0, opts.imageCount - 1);
     const outline = await chatJSON<DeckOutline>(
       [
-        { role: "system", content: deckPrompt(slideImageBudget, withCover) },
+        { role: "system", content: deckPrompt(slideImageBudget, withCover, opts.style) },
         { role: "user", content: corpus },
       ],
       { maxTokens: 8192 }
@@ -278,8 +280,8 @@ export async function generateSlides(notebookId: string, artifactId: string) {
       );
     }
 
-    const html = renderHtml(deck);
-    const pptx = await renderPptx(deck);
+    const html = renderHtml(deck, opts.style);
+    const pptx = await renderPptx(deck, opts.style);
     fs.writeFileSync(path.join(SLIDES_DIR, `${artifactId}.html`), html, "utf-8");
     fs.writeFileSync(path.join(SLIDES_DIR, `${artifactId}.pptx`), pptx);
     fs.writeFileSync(path.join(SLIDES_DIR, `${artifactId}.md`), deckToMarkdown(deck), "utf-8");
