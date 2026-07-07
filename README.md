@@ -26,10 +26,34 @@ API key 從 macOS Keychain 讀取（service 名稱見 `src/lib/keychain.ts`）�
 
 ## 執行
 
+需求：Node.js 20.9+。
+
 ```bash
 npm install
+```
+
+**設定 API key**（至少需要一組，Gemini 涵蓋對話/嵌入/TTS，優先順序見上方 fallback 鏈）。二擇一：
+
+- macOS Keychain（建議，金鑰不落地）：
+  ```bash
+  security add-generic-password -s ai-reporter.GEMINI_API_KEY -a "$USER" -w "你的key" -U
+  security add-generic-password -s ai-reporter.OPENAI_API_KEY -a "$USER" -w "你的key" -U
+  security add-generic-password -s ai-reporter.NVIDIA_API_KEY -a "$USER" -w "你的key" -U
+  security add-generic-password -s apikey:openrouter -a "$USER" -w "你的key" -U
+  ```
+- 或建立 `.env.local`（已 gitignore，跨平台適用，會覆蓋 Keychain）：
+  ```bash
+  GEMINI_API_KEY=...
+  OPENAI_API_KEY=...
+  NVIDIA_API_KEY=...
+  OPENROUTER_API_KEY=...
+  ```
+
+```bash
 npm run dev      # http://localhost:3000
 ```
+
+`npm run build && npm run start` 可跑正式環境模式。
 
 資料庫與音檔存於 `data/`（已 gitignore）。
 
@@ -42,4 +66,4 @@ npm run dev      # http://localhost:3000
 
 ## 架構備註
 
-Studio 的語音摘要與心智圖採**同步生成**（在 request 主鏈完成），因 Next.js 16 會中斷 response 送出後未 await 的背景任務、且 `after()` 內的 patched fetch 會 hang。前端顯示 loading 並等待完成。
+Studio 的語音摘要 / 心智圖 / 簡報產出丟進常駐於 process 的背景佇列（`src/lib/queue.ts`），單一並行度逐一生成；前端輪詢 artifact 狀態顯示排隊中/生成中。佇列 worker 透過 `src/instrumentation.ts` 在 server 啟動時自動恢復，process 重啟後卡在 `processing` 的任務會被復原成 `queued` 重新處理。
